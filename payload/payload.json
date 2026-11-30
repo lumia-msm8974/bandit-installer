@@ -9,6 +9,18 @@
       "name": "Nokia Lumia 1520 (bandit, RM-937/RM-938/RM-939/RM-940)",
       "lk1st": [
         {
+          "id": "winusb-0ff-display",
+          "path": "bandit/lk1st/winusb-0ff-display/emmc_appsboot.mbn",
+          "sha256": "cc93e259c697227eb05f896c33b3b0e0e39cc2223de2e7041112413202179bdf",
+          "entry": "0x0ff00000",
+          "status": "untested",
+          "title_it": "lk1st con menu sullo schermo, fastboot senza driver su Windows (prova)",
+          "title_en": "lk1st with an on-screen menu, fastboot without a driver on Windows (test)",
+          "note_it": "Come «lk1st con menu sullo schermo», più i descrittori USB che fanno caricare a Windows 8.1 e successivi il driver WinUSB da solo: fastboot.exe vede il telefono senza Google USB driver. Provato in RAM su un Lumia 930 da Linux (descrittori e fastboot); mai avviato dalla catena d'avvio di un 1520 né provato su Windows.",
+          "note_en": "Same as \"lk1st with an on-screen menu\", plus USB descriptors that make Windows 8.1 and newer load the WinUSB driver by itself: fastboot.exe sees the phone without the Google USB driver. Tried in RAM on a Lumia 930 from Linux (descriptors and fastboot); never started from the boot chain of a 1520, never tried on Windows.",
+          "source": "lumia-msm8974/lk2nd branch test/winusb, fabb07e0 (martini 5650648a + Microsoft OS 2.0 descriptors), built with DEBUG_FBCON=1 ENABLE_DISPLAY=1 LK2ND_DISPLAY=cont-splash MEMBASE=0x0FF00000"
+        },
+        {
           "id": "base-0ff-display",
           "path": "bandit/lk1st/base-0ff-display/emmc_appsboot.mbn",
           "sha256": "329a3532b847a99607f12e44428b9a3d3ab949985706b9c2d2d59ade4e1cb545",
