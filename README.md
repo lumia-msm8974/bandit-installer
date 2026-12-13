@@ -357,7 +357,7 @@ tests/         layout, flow and mass storage tests, fake adb/fastboot, Docker ru
   `regfw.py`.
 - **TeamWin**: [TWRP](https://twrp.me), the recovery the installer starts in RAM (bandit build from
   [android_device_nokia_bandit](https://github.com/lumia-msm8974/android_device_nokia_bandit/tree/twrp-9.0)).
-- **Markynose (Mark Buchok)**: [lumia930-linux](https://github.com/Markynose/lumia930-linux), the
+- **Markynose (Mark Buchok)**: lumia930-linux (the repository is no longer online), the
   BootShim → lk1st chain on the Lumia 930 (ELF entry 0x7cc00000).
 - **zh / hao (2314372037)**: [android_device_nokia_martini](https://github.com/2314372037/android_device_nokia_martini)
   and its [installer](https://github.com/2314372037/installer) branch `martini`: the 930 model codes and
