@@ -32,7 +32,7 @@ this installer** and it **runs only on Windows** (Windows 10 or 11). You need it
 install, and before the installer touches the phone:
 
 1. **Unlock the bootloader** with WPinternals on a Windows PC. This is always the first step, done on
-   Windows, even if you will run the installer on Linux. Without the unlock BootShim cannot start and
+   Windows, even if you will run the installer on Linux or macOS. Without the unlock BootShim cannot start and
    the installer stops ("IS_UNLOCKED missing").
 2. **Switch to mass storage mode** with WPinternals (*Switch to Mass Storage Mode*). Mass storage is
    entered only from WPinternals, so only from Windows. The phone shows a USB symbol and its partitions
@@ -42,10 +42,11 @@ install, and before the installer touches the phone:
 |---|---|
 | Windows | WPinternals: unlock, then mass storage; then start the installer on the same PC. |
 | Linux | On the Windows PC, WPinternals: unlock, then mass storage. Move the USB cable to the Linux PC (the phone stays in mass storage until it restarts) and start the installer there. |
+| macOS | As on Linux: unlock and mass storage with WPinternals on the Windows PC, then move the USB cable to the Mac and start the installer there. |
 
 If the phone restarts before the boot chain step is done (for example you stopped during the backup
 and restarted it), it leaves mass storage: switch it again from WPinternals on Windows and move the
-cable back. From the lk1st check onwards the installer only uses fastboot and adb, on Windows or Linux.
+cable back. From the lk1st check onwards the installer only uses fastboot and adb, on Windows, Linux or macOS.
 **Clean** and **Update** never need WPinternals. WPinternals is needed again only to go back to Windows
 (flashing an FFU from flash mode, [section 13](#13-going-back-to-windows)).
 
@@ -79,8 +80,8 @@ cable back. From the lk1st check onwards the installer only uses fastboot and ad
 
 - A **Nokia Lumia 1520** (RM-937, RM-938, RM-939 or RM-940).
 - For **Full**: a **Windows 10/11 PC** for the unlock with
-  [WPinternals](https://github.com/ReneLergner/WPinternals). The installer itself runs on that PC or
-  on a **Linux** PC.
+  [WPinternals](https://github.com/ReneLergner/WPinternals). The installer itself runs on that PC, on
+  a **Linux** PC or on a **Mac** (macOS 12 or later, Apple silicon or Intel).
 - A good USB cable, plugged directly into the PC (no hub). A bad one shows up as "two different
   reads" or as the phone disappearing from adb.
 - The phone charged **above 50%**: in TWRP the PC's USB port charges it slowly.
@@ -93,9 +94,10 @@ cable back. From the lk1st check onwards the installer only uses fastboot and ad
 
 | What | From | Put it in |
 |---|---|---|
-| The installer: `bandit-installer-<version>-windows.zip` (with its own Python) or `bandit-installer-<version>-linux.tar.gz` | [installer releases](https://github.com/lumia-msm8974/bandit-installer/releases) | a folder with enough free space |
+| The installer: `bandit-installer-<version>-windows.zip`, `bandit-installer-<version>-linux.tar.gz` or `bandit-installer-<version>-macos.tar.gz` | [installer releases](https://github.com/lumia-msm8974/bandit-installer/releases) | a folder with enough free space |
 | The ROM: `lineage-18.1-YYYYMMDD-UNOFFICIAL-bandit.zip` **and** `SHA256SUMS` | [android_device_nokia_bandit releases](https://github.com/lumia-msm8974/android_device_nokia_bandit/releases) | the `rom` folder of the installer |
 | TWRP: `twrp-3.7.0_9-2-bandit.img` (optional: the installer downloads it when missing) | [release `twrp-bandit-20261212`](https://github.com/lumia-msm8974/android_device_nokia_bandit/releases/tag/twrp-bandit-20261212) | the `twrp` folder of the installer |
+| Google apps, if you want them: `MindTheGapps-11.0.0-arm-20230922_081034.zip` (optional: the installer downloads it when you ask for it) | [MindTheGapps 11.0.0 arm](https://github.com/MindTheGapps/11.0.0-arm/releases/tag/MindTheGapps-11.0.0-arm-20230922_081034) | the `gapps` folder of the installer |
 
 On Windows extract the whole installer zip first (right click → *Extract all*); do not start it from
 inside the zip. Keep **one** ROM zip in `rom` (with more than one the installer asks which).
@@ -103,39 +105,94 @@ inside the zip. Keep **one** ROM zip in `rom` (with more than one the installer 
 The installer checks the ROM zip against `SHA256SUMS` and the TWRP image against its own
 `checksums.sha256` **before touching the phone**: a damaged download stops it with a clear message.
 
+### Google apps (optional)
+
+The ROM is LineageOS alone, without Play Store and Google Play services. They come from a separate
+package ("GApps"), which has to be written **right after the ROM, before Android starts for the first
+time**. The installer does that for you:
+
+- **Full** and **Clean** ask *Install Google apps?* before they touch the phone. Choose **Download and
+  install MindTheGapps 11.0.0** (about 185 MB, kept in `gapps` for the next time), a zip you have put in
+  `gapps` yourself, or **Without Google apps**.
+- **Update** does not ask: the Google apps already on the phone stay ([section 8](#8-update)).
+- To add Google apps to a phone that was set up without them, use **Clean**: over existing data they
+  usually do not work.
+
+Another package than MindTheGapps must be for **Android 11** and **32-bit ARM** (`arm`, not `arm64`:
+the phone has a 32-bit processor); the installer refuses a package that says it is for something else.
+MindTheGapps is checked against `checksums.sha256`, another package against the `SHA256SUMS` next to
+it when there is one; without one the installer shows its SHA-256 and goes on.
+
 ## 4. Prepare the PC
 
 ### Windows
 
-1. Install the [Google USB driver](https://developer.android.com/studio/run/win-usb), so that Windows
-   recognises the phone in fastboot and adb. In Device Manager the phone must show as *Android
-   Bootloader Interface* in fastboot and *Android ADB Interface* in TWRP; if it shows with a yellow mark,
-   right click → *Update driver* → *Browse* → the folder of the Google USB driver.
-2. Have **Edge** or **Chrome** (Edge is part of Windows): the installer opens in an app window.
+1. Windows needs a driver for the phone in fastboot and in adb. In Device Manager the phone must show as
+   *Android Bootloader Interface* in fastboot and *Android ADB Interface* in TWRP. If it shows as *Android*
+   with a yellow mark, install **Google, Inc. - Android Bootloader Interface** from Windows Update
+   (*Settings → Windows Update → Advanced options → Optional updates → Driver updates*): that driver
+   knows lk1st's fastboot (USB `18d1:d00d`). The downloadable
+   [Google USB driver](https://developer.android.com/studio/run/win-usb) does not list that id, so
+   *Update driver → Browse* finds nothing in its folder: with it, pick the driver by hand (*Let me pick
+   from a list → Have Disk → Android Bootloader Interface*). The installer waits and goes on by itself
+   as soon as fastboot answers.
+2. Nothing else is needed for the installer itself: it is one program with its own window.
 3. `fastboot` and `adb` are not needed in advance: the installer offers to download Google's Platform
    Tools into its `tools\` folder.
 
 ### Linux
 
-Install Python 3 (3.8 or newer), util-linux and NTFS support (for the firmware step). The installer
-edits the BCD itself, no extra package is needed for it:
+Install util-linux, NTFS support (for the firmware step) and GTK 4 (for the window; most desktops
+already have it). The installer edits the BCD itself, no extra package is needed for it:
 
 ```bash
-sudo pacman -S python util-linux ntfs-3g android-tools              # Arch
-sudo apt install python3 util-linux ntfs-3g adb fastboot      # Debian, Ubuntu
-sudo dnf install python3 util-linux ntfs-3g android-tools   # Fedora
+sudo pacman -S util-linux ntfs-3g android-tools gtk4              # Arch
+sudo apt install util-linux ntfs-3g adb fastboot libgtk-4-1   # Debian, Ubuntu
+sudo dnf install util-linux ntfs-3g android-tools gtk4        # Fedora
 ```
 
-For the app window you need Chromium, Chrome, Brave or Edge; without them the default browser opens
-a tab, and `--text` gives a terminal interface. If `adb`/`fastboot` are missing the installer can
-download Google's copy.
+Without GTK 4, or without a desktop (over SSH), the installer works in the terminal, as with
+`--text`. If `adb`/`fastboot` are missing the installer can download Google's copy.
+
+### macOS
+
+Nothing needs to be installed: the installer uses what macOS has (`diskutil`, the NTFS reader for the
+firmware step) and fastboot and adb need no driver. If `adb`/`fastboot` are missing the installer can
+download Google's copy. The window is part of the program too. macOS 12 or later, on Apple silicon or
+Intel.
+
+- **Unpack the package in Terminal**, not with a double click:
+
+  ```bash
+  cd ~/Downloads
+  tar -xzf bandit-installer-<version>-macos.tar.gz
+  cd bandit-installer-<version>
+  ```
+
+  The program is not signed by a registered Apple developer. macOS marks what a browser downloads, and
+  what the Finder unpacks from it, and does not start an unsigned program that carries the mark. `tar`
+  leaves no mark. If the folder was unpacked by the Finder or by Safari, the launcher stops and prints
+  the command that takes the mark off (`xattr -dr com.apple.quarantine <folder>`): run it only if you
+  trust the package (check it against `SHA256SUMS` of the release).
+- **Without a desktop** (over SSH) the installer works in the terminal, as with `--text`, and does the
+  same things.
+- **When the phone is in mass storage** macOS shows its Windows volumes (MainOS, Data, EFIESP…) in the
+  Finder, and may say that a disk is *not readable*: choose **Ignore**, never *Initialize*. Do not
+  open, change or eject those volumes yourself while the installer works.
+- The first time, macOS may ask whether Terminal may access files on a removable volume: allow it, or
+  the firmware step cannot read the phone.
+
+The macOS version is new: it is built and tested automatically on a Mac, with a disk image in place
+of the phone and a script in place of the person at the window, but **nobody has run it with a real
+phone yet**. Keep the full backup.
 
 ## 5. Start the installer
 
 | System | How |
 |---|---|
-| Windows | double-click `installer.bat` and accept the administrator prompt |
+| Windows | double-click `bandit-installer.exe` (or `installer.bat`) and accept the administrator prompt |
 | Linux | `./installer.sh` in a terminal; it asks for your password through `sudo` |
+| macOS | `./installer.sh` in Terminal, from the unpacked folder; it asks for your password through `sudo` |
 
 Administrator (root) rights are needed to read and write the phone's disk in mass storage mode (Full).
 Clean and Update only use adb and fastboot: `--no-elevate` is enough for them.
@@ -147,12 +204,11 @@ The window shows:
 - **Install**, with the three modes, the progress of the full install and the requirements (adb,
   fastboot, TWRP, ROM);
 - **Advanced tools**, with each step on its own;
-- **Settings**, for the language (English or Italian), the accent colour and the data folder.
+- **Settings**, for the language (English or Italian) and the data folder.
 
-The window talks to the installer through a local address (`127.0.0.1`) shown in the terminal. If no
-window opens, copy that address into a browser. Closing the window does not stop the installer: use
-**Settings → Quit**, or Ctrl+C in the terminal. In the terminal interface (`--text`) the installer asks
-the same questions as text.
+Closing the window, or **Settings → Quit**, ends the installer; a task that is running is asked to
+stop first, as with the **Stop** button. In the terminal interface (`--text`) the installer asks the
+same questions as text.
 
 Whenever the installer asks you to **type a word** (`INSTALL`, `ERASE WINDOWS`, `ERASE`, `UPDATE`), it
 is about to write to the phone. Anything else stops it with nothing written.
@@ -171,8 +227,8 @@ mode starts from a phone that is already unlocked (see
 1. Follow the WPinternals instructions to **unlock the bootloader**.
 2. In WPinternals choose **Switch to Mass Storage Mode**. The phone shows a USB symbol and its
    partitions appear on the PC.
-3. Installer on Linux: now move the USB cable to the Linux PC. The phone stays in mass storage mode
-   until it restarts.
+3. Installer on Linux or macOS: now move the USB cable to that computer. The phone stays in mass
+   storage mode until it restarts.
 
 The installer never runs WPinternals. The Full mode checks the unlock (the `IS_UNLOCKED` partition
 WPinternals adds) before anything else and stops at once, without writing, if it is missing.
@@ -183,7 +239,8 @@ Put the ROM zip and `SHA256SUMS` in `rom`, start the installer and click **Start
 (or run `--mode full`). The installer:
 
 1. offers Platform Tools if `adb` or `fastboot` are missing, or older than adb 1.0.39 (TWRP closes the shell of old adb with "uid error: closed");
-2. checks the TWRP image (it offers to download it if it is missing) and the ROM zip.
+2. checks the TWRP image (it offers to download it if it is missing) and the ROM zip;
+3. asks whether to install Google apps ([section 3](#google-apps-optional)), and checks the package.
 
 ### 6.3 Backup
 
@@ -251,8 +308,15 @@ TWRP by itself.
 3. **adb sideload** of the ROM. The transfer stops around **47%** with `Total xfer: 1.00x`: normal.
    TWRP installs while it receives, a few minutes.
 4. The installer reads the TWRP log (it must say `script succeeded: result was [1.000000]`), checks
-   that the boot partition matches `boot.img` of the zip, saves the log in `work/logs/rom-<date>/` and
-   restarts the phone.
+   that the boot partition matches `boot.img` of the zip and saves the log in `work/logs/rom-<date>/`.
+5. With Google apps: a second **adb sideload**, of the package. Before it the installer checks that the
+   package fits on the system partition, and grows the ROM's file system to the whole partition when it
+   does not. The TWRP log must say that the package's installer ended well (`recovery-gapps.log`, in the
+   same folder).
+6. The phone restarts.
+
+If the Google apps step fails, the ROM is already installed and the phone stays in TWRP. **Do not start
+Android**: run the same mode again, with another package or without Google apps.
 
 The **first start takes several minutes**: the LineageOS boot animation stays on screen for a while.
 Leave the phone alone until the setup wizard appears.
@@ -271,10 +335,12 @@ For a phone that already has lk1st and the Android partitions (for example after
 1. Put the ROM zip and `SHA256SUMS` in `rom`.
 2. Connect the phone: in Android with **USB debugging** on (Settings → System → Developer options;
    allow the PC when the phone asks), or already in lk1st fastboot ([section 9](#9-getting-the-phone-to-lk1st-fastboot)).
-3. Start **Clean install** (or `--mode clean`). The installer checks TWRP and the ROM, restarts the
-   phone into lk1st, starts TWRP in RAM and checks that the Android partitions are there.
+3. Start **Clean install** (or `--mode clean`). The installer checks TWRP and the ROM, asks whether to
+   install Google apps ([section 3](#google-apps-optional)), restarts the phone into lk1st, starts TWRP
+   in RAM and checks that the Android partitions are there.
 4. Type **ERASE**. TWRP formats data and wipes cache and Dalvik.
-5. The ROM is sideloaded and checked, the phone restarts. The first start takes several minutes.
+5. The ROM is sideloaded and checked, then the Google apps if you chose them, and the phone restarts.
+   The first start takes several minutes.
 
 ## 8. Update
 
@@ -288,6 +354,13 @@ For a phone that already runs this LineageOS 18.1 port. **Data is kept.**
    bandit it warns you: updating another system without formatting usually ends in a boot loop, so
    type **UPDATE** only if you know why; otherwise use Clean.
 4. The ROM is sideloaded and checked, the phone restarts.
+
+**Google apps in an update.** The ROM carries the Google apps of the phone over by itself, and the
+installer checks that they are still there before it restarts the phone. With a package in `gapps` (the
+one Clean or Full downloaded is still there) it writes them again after the ROM instead, which is what
+you want for a newer package too. If the phone has no Google apps, a package in `gapps` is installed
+only when you answer yes to *Add Google apps in this update anyway?*: over existing data they usually do
+not work, and Clean is the way.
 
 ## 9. Getting the phone to lk1st fastboot
 
@@ -328,6 +401,9 @@ safe place.
 - **Do not open the phone in a file manager or MTP tool** on the PC while the installer runs: an MTP
   client makes adb lose the phone in TWRP. Copy files with `adb push`/`adb pull`, or once Android runs.
 - TWRP is only started in RAM; it is not installed on the phone.
+- The Google apps step is new and **has not run on a real phone yet**: the installer's part of it was
+  tried on the simulated phone of the tests only. MindTheGapps' own installer decides whether the package
+  fits; the installer reads its result from the TWRP log.
 - The first start takes several minutes, more after Clean or Full.
 - Phase 2 with TWRP ran on a real Lumia 930 (2026-11-13); on the 1520 the same sequence ran with the
   ROM's recovery (2026-11-01). If TWRP lacks a tool the installer stops before writing anything; the
@@ -343,9 +419,15 @@ safe place.
 | "is not the expected file" (TWRP) | Delete the image in `twrp` and let the installer download it again. |
 | "No SHA-256 found" | Put the `SHA256SUMS` from the ROM's release page next to the zip. |
 | "More than one device" | Disconnect other phones (also adb over Wi-Fi), or use `--serial <serial>`. |
-| fastboot or adb does not appear (Windows) | Check the Google USB driver in Device Manager. |
+| fastboot or adb does not appear (Windows) | The driver is missing: in Device Manager the phone shows as *Android* with a yellow mark. Install *Google, Inc. - Android Bootloader Interface* from the optional driver updates of Windows Update (see "Prepare the PC"). |
+| "TWRP is in ADB Sideload mode" | ADB Sideload was started on the phone's screen. Press *Cancel* on the phone: the installer starts the sideload itself. Do not touch TWRP's screen while the installer works. |
+| macOS: "The disk you attached was not readable by this computer" | It is one of the phone's partitions. Choose *Ignore*, never *Initialize*. |
+| macOS: "bandit-installer" cannot be opened, the developer cannot be verified | The folder still has the download mark of macOS: see [Prepare the PC](#4-prepare-the-pc), macOS. |
 | TWRP shows on the phone but the installer keeps waiting | Close any MTP or file manager window on the PC; unplug and plug the cable. |
 | "TWRP reports that the ROM installation failed" | Look at `work/logs/rom-<date>/recovery.log`; run the installer again. |
+| "TWRP reports that the Google apps installation failed" | The installer shows the last lines of the package's own installer; all of it is in `work/logs/rom-<date>/recovery-gapps.log`. The ROM is installed: do not start Android, run the same mode again with another package or without Google apps. |
+| "is for arm64", "is for Android SDK …" (Google apps) | The package is for another kind of phone or another Android: take one for Android 11 and `arm`, or let the installer download MindTheGapps. |
+| "the Google apps that were on the phone are gone" (Update) | This ROM build did not carry them over. Do not start Android: put the package in `gapps`, run Update again and answer yes when it asks whether to add them. |
 | After a restart with the cable connected the phone stays on the **battery screen** and Android does not start | Unplug the cable and press only the power key: it starts normally. It happened with a nearly full battery, with the TWRP of installers before 0.3.5 and ROM builds before 2026-12-04: update both. |
 | Phone ends in **Qualcomm 9008** | Hold power + volume down for 10 s, then volume up at power-on (flash mode) and ask for help with the logs. |
 | **Two different reads** during the backup | Unstable cable or port: change them and run the backup again. |
@@ -400,9 +482,10 @@ enough: it puts back the original BCD and files.
 |---|---|
 | `rom/` | the ROM zip and its `SHA256SUMS` |
 | `twrp/` | the TWRP image |
+| `gapps/` | the Google apps package, if you want one (the installer's download goes here) |
 | `work/backups/` | phone, EFIESP and phase 2 backups (provisioning partitions, GPT before and after) |
 | `work/private/` | firmware extracted from Windows |
-| `work/logs/` | session logs, lk1st logs, TWRP `recovery.log` of every ROM install |
+| `work/logs/` | session logs, lk1st logs, TWRP `recovery.log` (and `recovery-gapps.log`) of every ROM install |
 | `work/state.json` | progress, language and colour |
 
 Backups and firmware contain personal data and Nokia/Microsoft files: **do not publish them**.
@@ -411,15 +494,17 @@ Backups and firmware contain personal data and Nokia/Microsoft files: **do not p
 |---|---|
 | `--mode full\|clean\|update` | start that mode without the menu |
 | `--rom <zip>`, `--rom-sha256 <hash>` | ROM zip and its expected SHA-256 (default: `rom/` and `SHA256SUMS`) |
+| `--gapps <zip>` | Google apps package to install after the ROM (default: Full and Clean ask; Update takes the zip in `gapps/`) |
+| `--no-gapps` | no Google apps, and no question about them |
 | `--twrp <img>` | TWRP image; it must be listed in `checksums.sha256` |
 | `--phase2-recovery <img>` | advanced: another recovery for phase 2 |
 | `--serial <serial>` | only this phone (also `ANDROID_SERIAL`) |
 | `--adb <path>`, `--fastboot <path>` | use these executables |
 | `--lang en\|it` | interface language (default English, or the last one chosen) |
-| `--text` | terminal interface, for SSH or machines without a browser |
+| `--text` | terminal interface, for SSH or machines without a desktop |
 | `--text --action <task>` | run one task and exit (`backup`, `chain`, `verify`, `phase2`, `boot`, `diag`…) |
 | `--work <folder>` | data folder (default `work/` next to the installer) |
-| `--no-browser` | only print the address of the window |
 | `--no-elevate` | do not ask for administrator rights (enough for Clean and Update) |
+| `--allow-untested` | for testers: also offer the modes still locked for the phone (the Full mode of the Lumia 930, which has not run end to end on one yet) |
 
 Examples: `installer.bat --mode update`, `./installer.sh --text --mode clean --lang it`.

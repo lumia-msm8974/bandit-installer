@@ -1,0 +1,205 @@
+# Tests and packages the installer on Linux, Windows and macOS. Not started on its own:
+# ci.yml calls it for every push and pull request, release.yml for a version tag.
+name: Build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: Test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update
+          rustup default stable
+          rustc -vV
+
+      # sfdisk, parted and mtools check the partition tables and the FAT volumes the installer
+      # writes. The tests that need a tool that is not there do nothing (Windows has none).
+      - name: Disk tools of the tests
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update -q && sudo apt-get install -y --no-install-recommends mtools fdisk dosfstools parted ;;
+            macOS) HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install mtools ;;
+          esac
+
+      - name: Format
+        if: runner.os == 'Linux'
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --no-fail-fast
+
+      # The installer works as root. A disk image attached as a disk stands for the phone, so
+      # diskutil, the mounts and the raw device are tried as they are used with a real one.
+      - name: The macOS back end as root
+        if: runner.os == 'macOS'
+        run: |
+          test=$(cargo test --locked --test macos --no-run --message-format=json \
+            | jq -r 'select(.reason == "compiler-artifact" and .target.name == "macos" and .executable != null) | .executable')
+          sudo "$test"
+          sudo chown -R "$(id -u):$(id -g)" target
+
+      # No phone is connected: the program must start, look at the USB devices of this
+      # computer and say that it finds none.
+      - name: The program on this system
+        run: |
+          cargo run --locked --quiet --bin bandit-installer -- --version
+          cargo run --locked --quiet --bin bandit-installer -- \
+            --text --no-elevate --lang en --work "$RUNNER_TEMP/work" --action diag < /dev/null
+
+      # The window of macOS is SwiftUI, which only a Mac compiles and runs. A script takes the
+      # place of the person (BANDIT_UI_SCRIPT): it goes through the pages, runs the diagnostics
+      # and opens a question, and the window saves a picture of what it shows after each.
+      - name: The window on macOS
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --locked --bin bandit-installer
+          sh tests/window/show.sh tests/window/tour.script "$RUNNER_TEMP/window/tour" \
+            target/debug/bandit-installer --no-elevate --lang en --work "$RUNNER_TEMP/window/work"
+
+      # With a phone the installer works as root, and its window with it.
+      - name: The window of root
+        if: runner.os == 'macOS'
+        run: |
+          sh tests/window/show.sh tests/window/glance.script "$RUNNER_TEMP/window/root" \
+            sudo --preserve-env=BANDIT_UI_SCRIPT target/debug/bandit-installer --lang en --work "$RUNNER_TEMP/window/root-work"
+
+      - name: The pictures belong to the runner again
+        if: always() && runner.os == 'macOS'
+        run: sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/window" target || true
+
+      - uses: actions/upload-artifact@v7
+        if: always() && runner.os == 'macOS'
+        with:
+          name: window-macOS
+          path: ${{ runner.temp }}/window
+          if-no-files-found: warn
+          retention-days: 14
+
+  package:
+    name: Package (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the oldest Ubuntu there is: the program starts with its C library and any newer one
+          - { name: Linux, os: ubuntu-22.04 }
+          - { name: Windows, os: windows-latest }
+          # one program for Apple silicon and Intel
+          - { name: macOS, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          if [ "$RUNNER_OS" = macOS ]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
+          rustc -vV
+
+      - name: Package
+        run: sh scripts/build-release.sh
+
+      - name: The packaged program starts
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          mkdir try
+          cd try
+          if [ "$RUNNER_OS" = Windows ]; then
+            # the tar of Windows reads a zip; the Git Bash of the runner has no unzip
+            "$SYSTEMROOT/System32/tar.exe" -xf ../dist/bandit-installer-*.zip
+            said=$("bandit-installer-$version/bandit-installer.exe" --version)
+          else
+            tar -xzf ../dist/bandit-installer-*.tar.gz
+            said=$("bandit-installer-$version/installer.sh" --version)
+          fi
+          echo "$said"
+          case "$said" in
+            *"$version"*) ;;
+            *) echo "::error::the packaged program does not report version $version"; exit 1 ;;
+          esac
+          ls -la bandit-installer-*/
+
+      # GTK is loaded only when the window is wanted: the program must not need it to start.
+      - name: What the Linux program needs
+        if: runner.os == 'Linux'
+        run: |
+          exe=$(echo try/bandit-installer-*/bandit-installer)
+          needs=$(ldd "$exe")
+          echo "$needs"
+          case "$needs" in
+            *gtk*) echo "::error::the program is linked to GTK"; exit 1 ;;
+          esac
+          echo "newest C library symbols used: $(objdump -T "$exe" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)"
+
+      - name: What the macOS program holds
+        if: runner.os == 'macOS'
+        run: |
+          exe=$(echo try/bandit-installer-*/bandit-installer)
+          archs=$(lipo -archs "$exe")
+          echo "processors: $archs"
+          case "$archs" in
+            *x86_64*arm64*|*arm64*x86_64*) ;;
+            *) echo "::error::the program is not for both processors"; exit 1 ;;
+          esac
+          codesign --verify --strict --verbose=2 "$exe"
+          otool -L "$exe"
+          vtool -show-build "$exe" | grep -E "architecture|minos" || true
+          # the Intel half, where this runner can run it (Rosetta)
+          arch -x86_64 "$exe" --version || echo "::warning::the Intel half was not run on this runner"
+
+      # The program as it is packaged (optimised, stripped, signed) opens its window too, with
+      # each of its halves.
+      - name: The window of the packaged program
+        if: runner.os == 'macOS'
+        run: |
+          exe=$(echo try/bandit-installer-*/bandit-installer)
+          for half in arm64 x86_64; do
+            sh tests/window/show.sh tests/window/glance.script "$RUNNER_TEMP/window/$half" \
+              arch "-$half" "$exe" --no-elevate --lang en --work "$RUNNER_TEMP/window/work-$half"
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: always() && runner.os == 'macOS'
+        with:
+          name: window-macOS-package
+          path: ${{ runner.temp }}/window
+          if-no-files-found: warn
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bandit-installer-${{ matrix.name }}
+          path: dist/bandit-installer-*
+          if-no-files-found: error
+          retention-days: 14

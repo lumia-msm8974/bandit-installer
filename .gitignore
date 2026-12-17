@@ -1,10 +1,11 @@
 work/
 tools/
-__pycache__/
-*.pyc
+target/
 *.log
 dist/
 rom/*
 !rom/README.txt
 twrp/*
 !twrp/README.txt
+gapps/*
+!gapps/README.txt
